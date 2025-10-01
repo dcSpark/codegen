@@ -1,6 +1,7 @@
 /// Defines an import (`use` statement).
 #[derive(Debug, Clone)]
 pub struct Import {
+    #[allow(dead_code)]
     line: String,
 
     /// Function visibility

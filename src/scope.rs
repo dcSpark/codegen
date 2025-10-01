@@ -1,6 +1,7 @@
 use std::fmt::{self, Debug, Display, Write};
 
 use indexmap::IndexMap;
+use std::collections::hash_map::RandomState;
 
 use crate::docs::Docs;
 use crate::formatter::Formatter;
@@ -24,7 +25,7 @@ pub struct Scope {
     docs: Option<Docs>,
 
     /// Imports
-    imports: IndexMap<String, IndexMap<String, Import>>,
+    imports: IndexMap<String, IndexMap<String, Import, RandomState>, RandomState>,
 
     /// Contents of the documentation,
     items: Vec<Item>,
@@ -35,7 +36,7 @@ impl Scope {
     pub fn new() -> Self {
         Scope {
             docs: None,
-            imports: IndexMap::new(),
+            imports: IndexMap::with_hasher(RandomState::new()),
             items: vec![],
         }
     }
@@ -57,7 +58,7 @@ impl Scope {
         let ty = ty.split("::").next().unwrap_or_else(|| ty.as_str());
         self.imports
             .entry(path.to_string())
-            .or_insert(IndexMap::new())
+            .or_insert(IndexMap::with_hasher(RandomState::new()))
             .entry(ty.to_string())
             .or_insert_with(|| Import::new(path, ty))
     }

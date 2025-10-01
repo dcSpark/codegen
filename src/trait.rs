@@ -18,6 +18,7 @@ pub struct Trait {
     attributes: Vec<String>,
     associated_tys: Vec<AssociatedType>,
     fns: Vec<Function>,
+    #[allow(dead_code)]
     macros: Vec<String>,
 }
 
