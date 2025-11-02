@@ -254,7 +254,10 @@ impl Scope {
     }
 
     /// Return a string representation of the scope.
-    #[allow(clippy::inherent_to_string, reason = "our formatter does not 100% match the requirements for Display")]
+    #[allow(
+        clippy::inherent_to_string,
+        reason = "our formatter does not 100% match the requirements for Display"
+    )]
     pub fn to_string(&self) -> String {
         let mut ret = String::new();
 
