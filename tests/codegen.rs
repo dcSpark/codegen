@@ -465,6 +465,24 @@ enum IpAddrKind {
 }
 
 #[test]
+fn enum_with_discriminants() {
+    let mut scope = Scope::new();
+
+    let enu = scope.new_enum("IpAddrKind").repr("u8");
+    enu.new_variant("V4").discriminant("4");
+    enu.new_variant("V6").discriminant("6");
+
+    let expect = r#"
+#[repr(u8)]
+enum IpAddrKind {
+    V4 = 4,
+    V6 = 6,
+}"#;
+
+    assert_eq!(scope.to_string(), &expect[1..]);
+}
+
+#[test]
 fn enum_with_allow() {
     let mut scope = Scope::new();
 
