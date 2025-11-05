@@ -465,6 +465,39 @@ enum IpAddrKind {
 }
 
 #[test]
+fn enum_variant_with_doc() {
+    let mut scope = Scope::new();
+
+    let enu = scope.new_enum("Foo");
+    enu.new_variant("Bar")
+        .doc("Documentation for Bar variant")
+        .new_named("bo", "bool")
+        .doc("Documentation for the named bo field");
+    enu.new_variant("Baz")
+        .doc("Documentation for Baz variant\nWith multiple lines");
+    enu.new_variant("Bazinga")
+        .doc("Documentation for Bazinga variant")
+        .tuple("String");
+
+    let expect = r#"
+enum Foo {
+    /// Documentation for Bar variant
+    Bar {
+        /// Documentation for the named bo field
+        bo: bool,
+    }
+    ,
+    /// Documentation for Baz variant
+    /// With multiple lines
+    Baz,
+    /// Documentation for Bazinga variant
+    Bazinga(String),
+}"#;
+
+    assert_eq!(scope.to_string(), &expect[1..]);
+}
+
+#[test]
 fn enum_with_discriminants() {
     let mut scope = Scope::new();
 
