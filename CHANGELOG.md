@@ -4,6 +4,15 @@
 
 ### Changed
 
+# 0.3.0 (November 5, 2025)
+
+### Added
+
+### Changed
+- APIs updated to accept `impl ToString`
+- Updated the crate to rust 2021 edition
+- Updated dependencies (notably `indexmap`)
+
 # 0.2.0 (August 26, 2022)
 
 ### Added

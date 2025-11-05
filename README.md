@@ -1,10 +1,10 @@
 # Codegen
 
-Provides an builder API to assist in generating Rust code.
+Provides a builder API to assist in generating Rust code.
 
 More information about this crate can be found in the [crate documentation][dox]
 
-[dox]: https://docs.rs/codegen/0.2.0/codegen/
+[dox]: https://docs.rs/codegen/0.3.0/codegen/
 
 <p align="center">
     <a href="https://discord.gg/gszyZwNq">
@@ -14,17 +14,10 @@ More information about this crate can be found in the [crate documentation][dox]
 
 ## Installation
 
-To use `codegen`, first add this to your `Cargo.toml`:
+To use `codegen`, first add it as a dependency
 
-```toml
-[dependencies]
-codegen = "0.2.0"
-```
-
-Next, add this to your crate:
-
-```rust
-extern crate codegen;
+```sh
+cargo add codegen
 ```
 
 ## Usage
@@ -33,7 +26,7 @@ extern crate codegen;
 2) Use the builder API to add elements to the scope.
 3) Call `Scope::to_string()` to get the generated code.
 
-For example:
+### Example
 
 ```rust
 use codegen::Scope;

@@ -4,15 +4,15 @@ name = "codegen"
 # - Update CHANGELOG.md.
 # - Update doc URL.
 # - Create "v0.x.x" git tag.
-version = "0.2.0"
+version = "0.3.0"
 license = "MIT"
-authors = ["Carl Lerche <me@carllerche.com>", "Carter Schultz <carterjschultz@gmail.com>", "Iovoslav Iovchev"]
+authors = ["Carl Lerche <me@carllerche.com>", "Carter Schultz <carterjschultz@gmail.com>", "Yovoslav Yovchev <yovoslav@proton.me>"]
 description = "Library for generating Rust code"
-documentation = "https://docs.rs/codegen/0.2.0/codegen"
-homepage = "https://gitlab.com/IovoslavIovchev/codegen"
-repository = "https://gitlab.com/IovoslavIovchev/codegen"
+documentation = "https://docs.rs/codegen/0.3.0/codegen"
+homepage = "https://gitlab.com/yovoslav/codegen"
+repository = "https://gitlab.com/yovoslav/codegen"
 readme = "README.md"
-edition = "2021"
+edition = "2024"
 
 [dependencies]
 indexmap = "2.11"
