@@ -1,7 +1,7 @@
 use core::fmt;
 use std::fmt::Write;
 
-use crate::{type_def::TypeDef, Formatter, Type};
+use crate::{Formatter, Type, type_def::TypeDef};
 
 /// https://rust-lang.github.io/chalk/book/types/rust_types/alias.html#alias-types
 #[derive(Debug, Clone)]
@@ -21,7 +21,7 @@ impl TypeAlias {
         self.type_def.fmt_head("type", &[], fmt)?;
         write!(fmt, " = ")?;
         self.ty.fmt(fmt)?;
-        write!(fmt, ";\n")?;
+        writeln!(fmt, ";")?;
         Ok(())
     }
 
