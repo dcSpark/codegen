@@ -12,6 +12,7 @@ pub struct Variant {
     fields: Fields,
     /// Annotations for field e.g., `#[serde(rename = "variant")]`.
     annotations: Vec<String>,
+    discriminant: Option<String>,
 }
 
 impl Variant {
@@ -21,6 +22,7 @@ impl Variant {
             name: name.to_string(),
             fields: Fields::Empty,
             annotations: Vec::new(),
+            discriminant: None,
         }
     }
 
@@ -45,6 +47,12 @@ impl Variant {
         self
     }
 
+    /// Set the discriminant value for the variant.
+    pub fn discriminant(&mut self, discriminant: impl ToString) -> &mut Self {
+        self.discriminant = Some(discriminant.to_string());
+        self
+    }
+
     /// Formats the variant using the given formatter.
     pub fn fmt(&self, fmt: &mut Formatter<'_>) -> fmt::Result {
         for a in &self.annotations {
@@ -53,7 +61,10 @@ impl Variant {
         }
         write!(fmt, "{}", self.name)?;
         self.fields.fmt(fmt)?;
-        writeln!(fmt, ",")?;
+        if let Some(ref discriminant) = self.discriminant {
+            write!(fmt, " = {}", discriminant)?;
+        }
+        write!(fmt, ",\n")?;
 
         Ok(())
     }
