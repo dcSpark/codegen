@@ -51,6 +51,9 @@ pub struct Function {
 
     /// Whether or not this function is `async` or not
     r#async: bool,
+
+    /// Whether or not this function is `const` or not
+    r#const: bool,
 }
 
 impl Function {
@@ -70,6 +73,7 @@ impl Function {
             attributes: vec![],
             extern_abi: None,
             r#async: false,
+            r#const: false,
         }
     }
 
@@ -94,6 +98,12 @@ impl Function {
     /// Set whether this function is async or not
     pub fn set_async(&mut self, r#async: bool) -> &mut Self {
         self.r#async = r#async;
+        self
+    }
+
+    /// Set whether this function is const or not
+    pub fn set_const(&mut self, r#const: bool) -> &mut Self {
+        self.r#const = r#const;
         self
     }
 
@@ -229,6 +239,10 @@ impl Function {
                 self.vis.is_none(),
                 "trait fns do not have visibility modifiers"
             );
+            assert!(
+                !self.r#const,
+                "functions in traits cannot be declared const"
+            );
         }
 
         if let Some(ref vis) = self.vis {
@@ -239,8 +253,15 @@ impl Function {
             write!(fmt, "extern \"{extern_abi}\" ", extern_abi = extern_abi)?;
         }
 
+        assert!(
+            !(self.r#async && self.r#const),
+            "fns cannot be both `const` and `async`"
+        );
         if self.r#async {
             write!(fmt, "async ")?;
+        }
+        if self.r#const {
+            write!(fmt, "const ")?;
         }
 
         write!(fmt, "fn {}", self.name)?;

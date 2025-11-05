@@ -579,6 +579,24 @@ trait Foo {
 }
 
 #[test]
+fn function_with_const() {
+    let mut scope = Scope::new();
+
+    scope
+        .new_fn("one_plus_one")
+        .set_const(true)
+        .ret("u32")
+        .line("1 + 1");
+
+    let expect = r#"
+const fn one_plus_one() -> u32 {
+    1 + 1
+}"#;
+
+    assert_eq!(scope.to_string(), &expect[1..]);
+}
+
+#[test]
 fn trait_with_macros() {
     let mut scope = Scope::new();
     let trt = scope.new_trait("Foo");
