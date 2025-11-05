@@ -31,6 +31,12 @@ pub struct Scope {
     items: Vec<Item>,
 }
 
+impl Default for Scope {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Scope {
     /// Returns a new scope
     pub fn new() -> Self {
@@ -250,6 +256,10 @@ impl Scope {
     // TODO: remove this and implement fmt::Display
     //
     /// Return a string representation of the scope.
+    #[allow(
+        clippy::inherent_to_string,
+        reason = "our formatter does not 100% match the requirements for Display"
+    )]
     pub fn to_string(&self) -> String {
         let mut ret = String::new();
 

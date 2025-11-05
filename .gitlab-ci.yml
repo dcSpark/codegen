@@ -9,7 +9,8 @@ test:cargo:
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     # Install rustfmt see https://rustrepo.com/repo/rust-lang-docker-rust-rust-deployment #4 for why
-    - rustup component add rustfmt
-    - cargo fmt --all -- --check # Enforce linting rules
+    - rustup component add rustfmt clippy
+    - cargo fmt --all -- --check # Enforce formatting rules
+    - cargo clippy --all-targets --all-features -- -D warnings # Enforce linting rules
     - cargo test --workspace --verbose # Build and test
 
