@@ -64,7 +64,7 @@ impl Variant {
         if let Some(ref discriminant) = self.discriminant {
             write!(fmt, " = {}", discriminant)?;
         }
-        write!(fmt, ",\n")?;
+        writeln!(fmt, ",")?;
 
         Ok(())
     }
