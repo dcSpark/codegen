@@ -9,7 +9,7 @@ use crate::r#type::Type;
 #[derive(Debug, Clone)]
 pub enum Fields {
     Empty,
-    Tuple(Vec<Type>),
+    Tuple(Vec<(Option<String> /* visibility */, Type)>),
     Named(Vec<Field>),
 }
 
@@ -54,16 +54,17 @@ impl Fields {
         }
     }
 
-    pub fn tuple<T>(&mut self, ty: T) -> &mut Self
+    /// Add a tuple field, with optional per-element visibility.
+    pub fn tuple<T>(&mut self, vis: Option<String>, ty: T) -> &mut Self
     where
         T: Into<Type>,
     {
         match *self {
             Fields::Empty => {
-                *self = Fields::Tuple(vec![ty.into()]);
+                *self = Fields::Tuple(vec![(vis, ty.into())]);
             }
             Fields::Tuple(ref mut fields) => {
-                fields.push(ty.into());
+                fields.push((vis, ty.into()));
             }
             _ => panic!("field list is tuple"),
         }
@@ -108,7 +109,10 @@ impl Fields {
                     if i != 0 {
                         write!(fmt, ", ")?;
                     }
-                    ty.fmt(fmt)?;
+                    if let Some(vis) = ty.0.as_ref() {
+                        write!(fmt, "{} ", vis)?;
+                    }
+                    ty.1.fmt(fmt)?;
                 }
 
                 write!(fmt, ")")?;

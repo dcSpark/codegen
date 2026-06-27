@@ -77,6 +77,11 @@ impl Function {
         }
     }
 
+    /// The function's name (used as its sort key in deterministic scope emission).
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// Set the function documentation.
     pub fn doc(&mut self, docs: impl ToString) -> &mut Self {
         self.docs = Some(Docs::new(docs));

@@ -51,6 +51,31 @@ impl Impl {
         }
     }
 
+    /// Sort key used by `Scope`'s deterministic emission ordering: normally the target type's
+    /// bare name, but `impl From<X> for U` with a generic target sorts under `X` (so a
+    /// conversion groups with its source type).
+    ///
+    /// Handles generics written either into the name string (`Type::new("From<X>")`) or built via
+    /// [`Type::generic`]/[`target_generic`](Self::target_generic).
+    pub fn key_for_sorting(&self) -> String {
+        let target_has_generics =
+            !self.target.generics().is_empty() || self.target.name_has_generics();
+        if !target_has_generics || self.impl_trait.is_none() {
+            return self.target.key_for_sorting().to_string();
+        }
+        let impl_trait = self.impl_trait.as_ref().unwrap();
+        if impl_trait.base_name() == "From" {
+            // first generic argument of `From<..>`, whichever representation it uses
+            if let Some(g) = impl_trait.generics().first() {
+                return g.key_for_sorting().to_string();
+            }
+            if let Some(k) = impl_trait.first_generic_key() {
+                return k;
+            }
+        }
+        impl_trait.key_for_sorting().to_string()
+    }
+
     /// Add a generic to the impl block.
     ///
     /// This adds the generic for the block (`impl<T>`) and not the target type.

@@ -3,7 +3,9 @@ use std::fmt::Write;
 
 use crate::{Formatter, Type, type_def::TypeDef};
 
-/// https://rust-lang.github.io/chalk/book/types/rust_types/alias.html#alias-types
+/// A type alias declaration (`type Foo = Bar;`).
+///
+/// See <https://rust-lang.github.io/chalk/book/types/rust_types/alias.html#alias-types>.
 #[derive(Debug, Clone)]
 pub struct TypeAlias {
     type_def: TypeDef,
@@ -11,12 +13,19 @@ pub struct TypeAlias {
 }
 
 impl TypeAlias {
+    /// Return a new type alias definition with the given name and target type.
     pub fn new(name: impl ToString, ty: impl ToString) -> Self {
         Self {
             type_def: TypeDef::new(name),
             ty: Type::new(ty),
         }
     }
+
+    /// Sort key used by `Scope`'s deterministic emission ordering: the alias's bare name.
+    pub fn key_for_sorting(&self) -> &str {
+        self.type_def.ty.key_for_sorting()
+    }
+    /// Formats the type alias using the given formatter.
     pub fn fmt(&self, fmt: &mut Formatter<'_>) -> fmt::Result {
         self.type_def.fmt_head("type", &[], fmt)?;
         write!(fmt, " = ")?;

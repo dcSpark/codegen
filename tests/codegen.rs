@@ -137,14 +137,16 @@ fn two_structs() {
 
     scope.new_struct("Bar").field("hello", "World");
 
+    // Items are emitted in a deterministic name-sorted order (see Scope::fmt), so `Bar`
+    // precedes `Foo` regardless of insertion order.
     let expect = r#"
+struct Bar {
+    hello: World,
+}
+
 struct Foo {
     one: usize,
     two: String,
-}
-
-struct Bar {
-    hello: World,
 }"#;
 
     assert_eq!(scope.to_string(), &expect[1..]);
@@ -787,4 +789,76 @@ struct Foo {
 }"#;
 
     assert_eq!(scope.to_string(), &expect[1..]);
+}
+
+#[test]
+fn import_alias() {
+    let mut scope = Scope::new();
+    scope
+        .get_or_new_module("foo")
+        .push_import("bar", "Bar", None);
+    scope
+        .get_or_new_module("foo")
+        .push_import("bar", "Foo", Some("Baz"));
+    scope
+        .get_or_new_module("foo")
+        .new_struct("Foo")
+        .field("bar", "Bar");
+
+    let expect = r#"
+mod foo {
+    use bar::Foo as Baz;
+    use bar::Bar;
+
+    struct Foo {
+        bar: Bar,
+    }
+}"#;
+
+    assert_eq!(scope.to_string(), &expect[1..]);
+}
+
+#[test]
+fn tuple_field_visibility() {
+    let mut scope = Scope::new();
+    scope
+        .new_struct("Coord")
+        .tuple_field(Some("pub".to_string()), "u8")
+        .tuple_field(None, "u16");
+
+    assert_eq!(scope.to_string(), "struct Coord(pub u8, u16);");
+}
+
+#[test]
+fn cfg_attr_on_struct() {
+    let mut scope = Scope::new();
+    scope
+        .new_struct("Foo")
+        .cfg_attr("feature = \"extra\"")
+        .field("a", "u8");
+
+    let expect = r#"
+#[cfg_attr(feature = "extra")]
+struct Foo {
+    a: u8,
+}"#;
+
+    assert_eq!(scope.to_string(), &expect[1..]);
+}
+
+#[test]
+fn impl_from_sort_is_style_agnostic() {
+    // `impl From<Source> for Wrapper<u8>` should sort under `Source` whether the generics are
+    // written into the name string or built with the builder API.
+    let mut name_string = Impl::new("Wrapper<u8>");
+    name_string.impl_trait("From<Source>");
+
+    let mut builder = Impl::new("Wrapper");
+    builder.target_generic(Type::new("u8"));
+    let mut from_trait = Type::new("From");
+    from_trait.generic(Type::new("Source"));
+    builder.impl_trait(from_trait);
+
+    assert_eq!(name_string.key_for_sorting(), "Source");
+    assert_eq!(builder.key_for_sorting(), "Source");
 }

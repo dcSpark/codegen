@@ -1,6 +1,7 @@
 use std::fmt::{self, Debug, Display, Write};
 
 use indexmap::IndexMap;
+use std::collections::BTreeMap;
 use std::collections::hash_map::RandomState;
 
 use crate::docs::Docs;
@@ -19,6 +20,11 @@ use crate::type_alias::TypeAlias;
 /// Defines a scope.
 ///
 /// A scope contains modules, types, etc...
+///
+/// When formatted (via `to_string`), a scope emits its top-level items in a deterministic order —
+/// sorted by name, then by kind (a struct sorts ahead of other items sharing its name) —
+/// regardless of the order in which they were added. Raw blocks are emitted first, then imports,
+/// then the sorted items. Insertion order is preserved *within* an item (fields, variants, etc.).
 #[derive(Debug, Clone)]
 pub struct Scope {
     /// Scope documentation
@@ -58,6 +64,16 @@ impl Scope {
     /// This results in a new `use` statement being added to the beginning of
     /// the scope.
     pub fn import(&mut self, path: impl ToString, ty: impl ToString) -> &mut Import {
+        self.new_import(path, ty, None)
+    }
+
+    /// Import a type into the scope, optionally aliasing it with `as`.
+    pub fn new_import(
+        &mut self,
+        path: impl ToString,
+        ty: impl ToString,
+        alias: Option<&str>,
+    ) -> &mut Import {
         // handle cases where the caller wants to refer to a type namespaced
         // within the containing namespace, like "a::B".
         let ty = ty.to_string();
@@ -66,7 +82,18 @@ impl Scope {
             .entry(path.to_string())
             .or_insert(IndexMap::with_hasher(RandomState::new()))
             .entry(ty.to_string())
-            .or_insert_with(|| Import::new(path, ty))
+            .or_insert_with(|| Import::new(path, ty, alias))
+    }
+
+    /// Import a type into the scope; chainable convenience over [`new_import`](Self::new_import).
+    pub fn push_import(
+        &mut self,
+        path: impl ToString,
+        ty: impl ToString,
+        alias: Option<&str>,
+    ) -> &mut Self {
+        self.new_import(path, ty, alias);
+        self
     }
 
     /// Push a new module definition, returning a mutable reference to it.
@@ -253,6 +280,28 @@ impl Scope {
         self
     }
 
+    /// Merge another scope's docs, imports, and items into this one. When both scopes have docs
+    /// they are concatenated.
+    pub fn append(&mut self, other: &Self) -> &mut Self {
+        self.docs = match (self.docs.as_ref(), other.docs.as_ref()) {
+            (Some(a), Some(b)) => Some(Docs::new("").append(a.to_str()).append(b.to_str()).clone()),
+            (Some(a), None) => Some(a.clone()),
+            (None, Some(b)) => Some(b.clone()),
+            (None, None) => None,
+        };
+        for (path, imports) in other.imports.iter() {
+            let bucket = self
+                .imports
+                .entry(path.clone())
+                .or_insert_with(|| IndexMap::with_hasher(RandomState::new()));
+            for (ty, import) in imports.iter() {
+                bucket.insert(ty.clone(), import.clone());
+            }
+        }
+        self.items.extend(other.items.iter().cloned());
+        self
+    }
+
     // TODO: remove this and implement fmt::Display
     //
     /// Return a string representation of the scope.
@@ -279,28 +328,82 @@ impl Scope {
             docs.fmt(fmt)?;
         }
 
+        // Raw items are hoisted to the top, before imports.
+        let mut has_raw = false;
+        for item in self.items.iter() {
+            if let Item::Raw(ref v) = *item {
+                writeln!(fmt, "{}", v)?;
+                has_raw = true;
+            }
+        }
+        if has_raw {
+            writeln!(fmt)?;
+        }
+
         self.fmt_imports(fmt)?;
 
         if !self.imports.is_empty() {
             writeln!(fmt)?;
         }
 
-        for (i, item) in self.items.iter().enumerate() {
-            if i != 0 {
-                writeln!(fmt)?;
-            }
-
+        // Remaining items are emitted in a canonical, deterministic order: name-primary,
+        // kind-secondary. The key is `"{name}-{kind}"`, so items sort alphabetically by their bare
+        // type name and, within one name, by kind — `astruct` (not `struct`) is used deliberately so
+        // a struct sorts ahead of other items sharing its name (see `Type::key_for_sorting`).
+        let mut sorted_items = BTreeMap::<String, Vec<&Item>>::new();
+        for item in self.items.iter() {
             match *item {
-                Item::Module(ref v) => v.fmt(fmt)?,
-                Item::Struct(ref v) => v.fmt(fmt)?,
-                Item::Function(ref v) => v.fmt(false, fmt)?,
-                Item::Trait(ref v) => v.fmt(fmt)?,
-                Item::Enum(ref v) => v.fmt(fmt)?,
-                Item::Impl(ref v) => v.fmt(fmt)?,
-                Item::Raw(ref v) => {
-                    writeln!(fmt, "{}", v)?;
+                Item::Module(ref v) => sorted_items
+                    .entry(format!("{}-module", v.name))
+                    .or_default()
+                    .push(item),
+                Item::Struct(ref v) => sorted_items
+                    .entry(format!("{}-astruct", v.ty().key_for_sorting()))
+                    .or_default()
+                    .push(item),
+                Item::Function(ref v) => sorted_items
+                    .entry(format!("{}-function", v.name()))
+                    .or_default()
+                    .push(item),
+                Item::Trait(ref v) => sorted_items
+                    .entry(format!("{}-trait", v.ty().key_for_sorting()))
+                    .or_default()
+                    .push(item),
+                Item::Enum(ref v) => sorted_items
+                    .entry(format!("{}-enum", v.ty().key_for_sorting()))
+                    .or_default()
+                    .push(item),
+                Item::Impl(ref v) => sorted_items
+                    .entry(format!("{}-impl", v.key_for_sorting()))
+                    .or_default()
+                    .push(item),
+                Item::TypeAlias(ref v) => sorted_items
+                    .entry(format!("{}-alias", v.key_for_sorting()))
+                    .or_default()
+                    .push(item),
+                Item::Raw(_) => {}
+            }
+        }
+
+        let mut has_item = false;
+        for items in sorted_items.values() {
+            for item in items {
+                if has_item {
+                    writeln!(fmt)?;
+                } else {
+                    has_item = true;
                 }
-                Item::TypeAlias(ref v) => v.fmt(fmt)?,
+
+                match **item {
+                    Item::Module(ref v) => v.fmt(fmt)?,
+                    Item::Struct(ref v) => v.fmt(fmt)?,
+                    Item::Function(ref v) => v.fmt(false, fmt)?,
+                    Item::Trait(ref v) => v.fmt(fmt)?,
+                    Item::Enum(ref v) => v.fmt(fmt)?,
+                    Item::Impl(ref v) => v.fmt(fmt)?,
+                    Item::TypeAlias(ref v) => v.fmt(fmt)?,
+                    Item::Raw(_) => {}
+                }
             }
         }
 
@@ -319,30 +422,43 @@ impl Scope {
             }
         }
 
-        let mut tys = vec![];
+        let mut alias_tys = vec![];
+        let mut simple_tys = vec![];
 
         // Loop over all visibilities and format the associated imports
         for vis in &visibilities {
             for (path, imports) in &self.imports {
-                tys.clear();
+                alias_tys.clear();
+                simple_tys.clear();
 
                 for (ty, import) in imports {
                     if *vis == import.vis {
-                        tys.push(ty);
+                        // aliased imports (`use a::b as c;`) can't be grouped — emit separately.
+                        match import.alias.as_ref() {
+                            None => simple_tys.push(ty),
+                            Some(alias) => alias_tys.push(format!("{} as {}", ty, alias)),
+                        }
                     }
                 }
 
-                if !tys.is_empty() {
+                for ty in alias_tys.iter() {
+                    if let Some(ref vis) = *vis {
+                        write!(fmt, "{} ", vis)?;
+                    }
+                    writeln!(fmt, "use {}::{};", path, ty)?;
+                }
+
+                if !simple_tys.is_empty() {
                     if let Some(ref vis) = *vis {
                         write!(fmt, "{} ", vis)?;
                     }
 
                     write!(fmt, "use {}::", path)?;
 
-                    if tys.len() > 1 {
+                    if simple_tys.len() > 1 {
                         write!(fmt, "{{")?;
 
-                        for (i, ty) in tys.iter().enumerate() {
+                        for (i, ty) in simple_tys.iter().enumerate() {
                             if i != 0 {
                                 write!(fmt, ", ")?;
                             }
@@ -350,8 +466,8 @@ impl Scope {
                         }
 
                         writeln!(fmt, "}};")?;
-                    } else if tys.len() == 1 {
-                        writeln!(fmt, "{};", tys[0])?;
+                    } else if simple_tys.len() == 1 {
+                        writeln!(fmt, "{};", simple_tys[0])?;
                     }
                 }
             }

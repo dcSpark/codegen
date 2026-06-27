@@ -68,6 +68,17 @@ impl Module {
         self
     }
 
+    /// Import a type into the module's scope, optionally aliasing it with `as`.
+    pub fn push_import(
+        &mut self,
+        path: impl ToString,
+        ty: impl ToString,
+        alias: Option<&str>,
+    ) -> &mut Self {
+        self.scope.push_import(path, ty, alias);
+        self
+    }
+
     /// Add an attribute to the module.
     pub fn attr(&mut self, attribute: impl ToString) -> &mut Self {
         self.attributes.push(attribute.to_string());

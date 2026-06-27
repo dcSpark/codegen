@@ -18,6 +18,7 @@ pub struct TypeDef {
     repr: Option<String>,
     bounds: Vec<Bound>,
     macros: Vec<String>,
+    cfg_attrs: Vec<String>,
 }
 
 impl TypeDef {
@@ -33,6 +34,7 @@ impl TypeDef {
             repr: None,
             bounds: Vec::new(),
             macros: Vec::new(),
+            cfg_attrs: Vec::new(),
         }
     }
 
@@ -56,6 +58,11 @@ impl TypeDef {
 
     pub fn attr(&mut self, attr: impl ToString) {
         self.attributes.push(attr.to_string());
+    }
+
+    /// Add a `cfg_attr` predicate.
+    pub fn cfg_attr(&mut self, cfg_attr: impl ToString) {
+        self.cfg_attrs.push(cfg_attr.to_string());
     }
 
     pub fn doc(&mut self, docs: impl ToString) {
@@ -89,6 +96,7 @@ impl TypeDef {
         self.fmt_repr(fmt)?;
         self.fmt_attributes(fmt)?;
         self.fmt_macros(fmt)?;
+        self.fmt_cfg_attrs(fmt)?;
 
         if let Some(ref vis) = self.vis {
             write!(fmt, "{} ", vis)?;
@@ -158,6 +166,13 @@ impl TypeDef {
     fn fmt_macros(&self, fmt: &mut Formatter<'_>) -> fmt::Result {
         for m in self.macros.iter() {
             writeln!(fmt, "{}", m)?;
+        }
+        Ok(())
+    }
+
+    fn fmt_cfg_attrs(&self, fmt: &mut Formatter<'_>) -> fmt::Result {
+        for attr in &self.cfg_attrs {
+            writeln!(fmt, "#[cfg_attr({})]", attr)?;
         }
         Ok(())
     }

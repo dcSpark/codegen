@@ -87,6 +87,12 @@ impl Struct {
         self
     }
 
+    /// Add a `cfg_attr` to include attributes based on a configuration predicate.
+    pub fn cfg_attr(&mut self, cfg_attr: impl ToString) -> &mut Self {
+        self.type_def.cfg_attr(cfg_attr);
+        self
+    }
+
     /// Push a named field to the struct.
     ///
     /// A struct can either set named fields with this function or tuple fields
@@ -123,11 +129,11 @@ impl Struct {
     ///
     /// A struct can either set tuple fields with this function or named fields
     /// with `field`, but not both.
-    pub fn tuple_field<T>(&mut self, ty: T) -> &mut Self
+    pub fn tuple_field<T>(&mut self, vis: Option<String>, ty: T) -> &mut Self
     where
         T: Into<Type>,
     {
-        self.fields.tuple(ty);
+        self.fields.tuple(vis, ty);
         self
     }
 

@@ -67,7 +67,7 @@ impl Variant {
     /// An enum variant can either be a tuple with this function or have named fields
     /// with [`named`](Self::named), but not both.
     pub fn tuple(&mut self, ty: impl ToString) -> &mut Self {
-        self.fields.tuple(ty);
+        self.fields.tuple(None, ty);
         self
     }
 

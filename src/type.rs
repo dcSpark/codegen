@@ -18,6 +18,65 @@ impl Type {
         }
     }
 
+    /// Sort key used by `Scope`'s deterministic emission ordering: the type's bare name with any
+    /// generic arguments and module path stripped (`foo::Bar<T>` -> `Bar`).
+    pub fn key_for_sorting(&self) -> &str {
+        let without_generics = match self.name.find('<') {
+            Some(i) => &self.name[..i],
+            None => &self.name,
+        };
+        match without_generics.rfind("::") {
+            Some(index) => &without_generics[index + 2..],
+            None => without_generics,
+        }
+    }
+
+    /// Whether the type name carries generic arguments, e.g. `Vec<u8>`.
+    pub fn name_has_generics(&self) -> bool {
+        self.name.contains('<')
+    }
+
+    /// The sort key of this type's first generic argument, parsed from the name
+    /// (`From<foo::Bar>` -> `Bar`). Used by `Impl::key_for_sorting`'s `From` special-case.
+    pub fn first_generic_key(&self) -> Option<String> {
+        let start = self.name.find('<')?;
+        let end = self.name.rfind('>')?;
+        if end <= start + 1 {
+            return None;
+        }
+        let inner = &self.name[start + 1..end];
+        // first top-level (depth-0) comma-separated argument
+        let mut depth = 0usize;
+        let mut arg = inner;
+        for (i, c) in inner.char_indices() {
+            match c {
+                '<' => depth += 1,
+                '>' => depth = depth.saturating_sub(1),
+                ',' if depth == 0 => {
+                    arg = &inner[..i];
+                    break;
+                }
+                _ => {}
+            }
+        }
+        Some(Type::new(arg.trim()).key_for_sorting().to_string())
+    }
+
+    /// The type's generic arguments as built via [`generic`](Self::generic). Empty when generics
+    /// are instead embedded in the name string (e.g. `Type::new("Vec<u8>")`).
+    pub fn generics(&self) -> &[Type] {
+        &self.generics
+    }
+
+    /// The type name with any generic arguments stripped but the module path kept
+    /// (`core::convert::From<T>` -> `core::convert::From`).
+    pub fn base_name(&self) -> &str {
+        match self.name.find('<') {
+            Some(i) => &self.name[..i],
+            None => &self.name,
+        }
+    }
+
     /// Add a generic to the type.
     pub fn generic<T>(&mut self, ty: T) -> &mut Self
     where
