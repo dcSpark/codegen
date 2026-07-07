@@ -15,6 +15,7 @@ use crate::r#enum::Enum;
 use crate::r#impl::Impl;
 use crate::r#struct::Struct;
 use crate::r#trait::Trait;
+use crate::r#type::Type;
 use crate::type_alias::TypeAlias;
 
 /// Defines a scope.
@@ -264,6 +265,18 @@ impl Scope {
         self
     }
 
+    /// Push a verbatim string that participates in the sorted-item ordering rather than being
+    /// hoisted to the top like [`raw`](Self::raw). `val` is emitted verbatim among the SORTED items,
+    /// keyed exactly where a struct named `sort_name` would sort (the `{name}-astruct` slot), so a
+    /// macro invocation that defines a type lands precisely where the equivalent inline struct would.
+    pub fn raw_sorted(&mut self, sort_name: &str, val: &str) -> &mut Self {
+        self.items.push(Item::RawSorted {
+            sort_key: Type::new(sort_name).key_for_sorting().to_string(),
+            val: val.to_string(),
+        });
+        self
+    }
+
     /// Push a new `TypeAlias`, returning a mutable reference to it.
     pub fn new_type_alias(&mut self, name: impl ToString, target: impl ToString) -> &mut TypeAlias {
         self.push_type_alias(TypeAlias::new(name, target));
@@ -381,6 +394,10 @@ impl Scope {
                     .entry(format!("{}-alias", v.key_for_sorting()))
                     .or_default()
                     .push(item),
+                Item::RawSorted { ref sort_key, .. } => sorted_items
+                    .entry(format!("{}-astruct", sort_key))
+                    .or_default()
+                    .push(item),
                 Item::Raw(_) => {}
             }
         }
@@ -402,6 +419,7 @@ impl Scope {
                     Item::Enum(ref v) => v.fmt(fmt)?,
                     Item::Impl(ref v) => v.fmt(fmt)?,
                     Item::TypeAlias(ref v) => v.fmt(fmt)?,
+                    Item::RawSorted { ref val, .. } => writeln!(fmt, "{}", val)?,
                     Item::Raw(_) => {}
                 }
             }

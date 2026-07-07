@@ -862,3 +862,29 @@ fn impl_from_sort_is_style_agnostic() {
     assert_eq!(name_string.key_for_sorting(), "Source");
     assert_eq!(builder.key_for_sorting(), "Source");
 }
+
+#[test]
+fn raw_sorted_lands_in_sorted_position() {
+    let mut scope = Scope::new();
+
+    // A hoisted raw and an import establish the top-of-file region; `raw_sorted` must sit BELOW
+    // them, among the sorted items, keyed as if it were a struct named "B" — so between "A" and "C".
+    scope.raw("// hoisted");
+    scope.import("foo", "Bar");
+    scope.new_struct("C");
+    scope.raw_sorted("B", "impl_wasm_list!(B, u8);");
+    scope.new_struct("A");
+
+    let expect = r#"
+// hoisted
+
+use foo::Bar;
+
+struct A;
+
+impl_wasm_list!(B, u8);
+
+struct C;"#;
+
+    assert_eq!(scope.to_string(), &expect[1..]);
+}
